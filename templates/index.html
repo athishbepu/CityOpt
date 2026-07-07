@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CityOpt — Smart City Optimizer</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
+</head>
+<body>
+
+<div class="app-shell">
+  <aside class="sidebar">
+    <h1>🏙️ CityOpt</h1>
+    <p class="subtitle">AI &amp; Mathematical Smart City Planning</p>
+
+    <form id="input-form">
+      <fieldset>
+        <legend>🏙️ City Information</legend>
+        <label>City Name
+          <input type="text" id="city_name" value="Nova Meridia">
+        </label>
+        <label>Total Land Area (km²)
+          <input type="number" id="land_area_km2" value="45" min="1" step="1">
+        </label>
+        <label>Grid Resolution
+          <select id="resolution">
+            <option>40</option><option>50</option><option selected>60</option>
+            <option>70</option><option>80</option><option>100</option>
+          </select>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>👥 Population</legend>
+        <label>Current Population
+          <input type="number" id="population" value="500000" min="1000" step="10000">
+        </label>
+        <label>Future Growth (%) <output id="growth_pct_out">30</output>
+          <input type="range" id="growth_pct" value="30" min="0" max="200">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>💰 Budget</legend>
+        <label>Total Government Budget ($)
+          <input type="number" id="budget" value="8000000000" min="1000000" step="100000000">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>🌦️ Environment</legend>
+        <label>Rainfall (mm/yr) <output id="rainfall_out">1100</output>
+          <input type="range" id="rainfall" value="1100" min="100" max="4000">
+        </label>
+        <label>Avg Temperature (°C) <output id="avg_temp_out">27</output>
+          <input type="range" id="avg_temp" value="27" min="-10" max="45">
+        </label>
+        <label>Water Availability (%) <output id="water_availability_out">65</output>
+          <input type="range" id="water_availability" value="65" min="0" max="100">
+        </label>
+        <label>Wind Availability (%) <output id="wind_availability_out">45</output>
+          <input type="range" id="wind_availability" value="45" min="0" max="100">
+        </label>
+        <label>Solar Potential (%) <output id="solar_potential_out">72</output>
+          <input type="range" id="solar_potential" value="72" min="0" max="100">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>🌱 Sustainability Goals</legend>
+        <label>Green Energy Priority <output id="green_energy_out">70</output>
+          <input type="range" id="green_energy" value="70" min="0" max="100">
+        </label>
+        <label>Low Pollution Priority <output id="low_pollution_out">60</output>
+          <input type="range" id="low_pollution" value="60" min="0" max="100">
+        </label>
+        <label>Water Conservation Priority <output id="water_conservation_out">55</output>
+          <input type="range" id="water_conservation" value="55" min="0" max="100">
+        </label>
+        <label>Public Health Priority <output id="public_health_out">75</output>
+          <input type="range" id="public_health" value="75" min="0" max="100">
+        </label>
+        <label>Economic Development Priority <output id="economic_development_out">50</output>
+          <input type="range" id="economic_development" value="50" min="0" max="100">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>🗺️ Existing Features</legend>
+        <label class="checkbox"><input type="checkbox" id="river" checked> River</label>
+        <label class="checkbox"><input type="checkbox" id="lake" checked> Lake</label>
+        <label class="checkbox"><input type="checkbox" id="forest" checked> Forest</label>
+        <label class="checkbox"><input type="checkbox" id="mountain"> Mountain</label>
+        <label class="checkbox"><input type="checkbox" id="highway" checked> Highway</label>
+        <label class="checkbox"><input type="checkbox" id="railway" checked> Railway</label>
+      </fieldset>
+
+      <label class="checkbox">
+        <input type="checkbox" id="run_pareto" checked>
+        Run multi-objective search (Economic / Eco / Balanced)
+      </label>
+
+      <button type="submit" id="generate-btn">🚀 Generate City</button>
+    </form>
+  </aside>
+
+  <main class="content">
+    <div id="loading" class="loading hidden">
+      <div class="spinner"></div>
+      <span id="loading-text">Solving land-allocation LP, zoning via Voronoi partition, placing facilities, and routing networks…</span>
+    </div>
+
+    <div id="empty-state" class="empty-state">
+      <h2>Set your parameters and click <strong>Generate City</strong> to run the optimizer.</h2>
+    </div>
+
+    <div id="results" class="hidden">
+      <h2 id="dashboard-title">📊 Dashboard</h2>
+      <div class="metric-grid" id="metric-grid"></div>
+
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="map">🗺️ City Map</button>
+        <button class="tab-btn" data-tab="land">🥧 Land &amp; Budget</button>
+        <button class="tab-btn" data-tab="buildings">🏗️ Buildings</button>
+        <button class="tab-btn" data-tab="heat">🌡️ Heatmaps</button>
+        <button class="tab-btn" data-tab="net">🕸️ Networks</button>
+        <button class="tab-btn" data-tab="opt">⚖️ Optimization</button>
+        <button class="tab-btn" data-tab="trend">📈 Trends &amp; Radar</button>
+      </div>
+
+      <section class="tab-panel active" id="tab-map">
+        <p class="hint">Zoned land use with every placed building plotted at its optimized coordinates.</p>
+        <div id="category-toggles" class="chip-row"></div>
+        <div id="chart-map" class="chart chart-tall"></div>
+        <div id="zone-legend" class="legend-row"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-land">
+        <div class="chart-row">
+          <div id="chart-land-pie" class="chart"></div>
+          <div id="chart-budget-pie" class="chart"></div>
+        </div>
+      </section>
+
+      <section class="tab-panel" id="tab-buildings">
+        <div id="chart-building-counts" class="chart"></div>
+        <div class="chart-row">
+          <div id="chart-energy" class="chart"></div>
+          <div id="chart-waste" class="chart"></div>
+        </div>
+        <div id="chart-building-scatter" class="chart chart-tall"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-heat">
+        <label>Heatmap layer
+          <select id="heatmap-select"></select>
+        </label>
+        <div id="chart-heatmap-main" class="chart chart-tall"></div>
+        <div id="heatmap-grid" class="heatmap-grid"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-net">
+        <div class="chip-row" id="network-toggle">
+          <button class="chip active" data-net="road">Road Network</button>
+          <button class="chip" data-net="water">Water Pipeline Network</button>
+          <button class="chip" data-net="electric">Electric Grid</button>
+        </div>
+        <div id="chart-network" class="chart chart-tall"></div>
+        <div class="metric-grid" id="network-metrics"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-opt">
+        <p class="hint" id="opt-hint">Each point is a fully regenerated city evaluated under a different sustainability/economic weighting — Pareto-efficient candidates aren't beaten on cost, sustainability, and pollution simultaneously by any other candidate.</p>
+        <div id="chart-pareto" class="chart chart-tall"></div>
+        <div class="metric-grid" id="pareto-summary"></div>
+      </section>
+
+      <section class="tab-panel" id="tab-trend">
+        <div class="chart-row">
+          <div id="chart-pop-trend" class="chart"></div>
+          <div id="chart-resource-trend" class="chart"></div>
+        </div>
+        <div id="chart-radar" class="chart chart-tall"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
